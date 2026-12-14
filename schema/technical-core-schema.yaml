@@ -1,0 +1,286 @@
+layer: core
+kind: core
+version: 1
+depends_on: []
+description: Platform-neutral technical core.
+node_defaults:
+  id:
+    type: string
+    description: "Stable internal identifier for a stored concrete asset, unique within the graph's identity namespace and retained across renames and reingestion."
+# Target cardinalities are descriptive metadata, not database constraints.
+# A pattern not listed under unspecified permits multiple targets.
+cardinality:
+  default: many
+  unspecified:
+    - "(:API)-[:HANDLED_BY]->(:Function)"
+relationship_defaults: {}
+roles: {}
+nodes:
+  Application:
+    description: Named application, distinct from its repository, host and assessment boundary.
+    properties:
+      architecturePattern: {type: string, description: "Evidenced or proposed architecture classification."}
+      codeType: {type: string, description: "Code classification; vocabulary remains open."}
+      description: {type: string, description: "Explanation of the application."}
+      linesOfCode: {type: integer, description: "Source line count under an agreed aggregation rule."}
+      logicalName: {type: string, description: "Human-facing application name."}
+      physicalName: {type: string, description: "Physical name recorded in source or configuration."}
+      shortName: {type: string, description: "Abbreviated application name."}
+      size: {type: string, description: "Size measure; units and representation remain open."}
+      workloadType: {type: string, description: "Workload classification."}
+    relationships:
+      - pattern: "(:Application)-[:CONSUMES]->(:DataEntity)"
+        description: Application consumes a technical data structure.
+      - pattern: "(:Application)-[:CONTAINS]->(:Module)"
+        description: Application groups a module; exclusive ownership is not implied.
+      - pattern: "(:Application)-[:IS_SYSTEM_OF_RECORD_TO]->(:DataEntity)"
+        description: Application is an evidenced authority for the entity in a defined context.
+  Module:
+    description: Organizational or project grouping within an application, not necessarily deployable.
+    properties:
+      codeType: {type: string, description: "Code classification."}
+      framework: {type: string, description: "Framework used by the module."}
+      layer: {type: string, description: "Architectural layer of the grouping."}
+      linesOfCode: {type: integer, description: "Source line count under an agreed aggregation rule."}
+      moduleType: {type: string, description: "Grouping classification."}
+      name: {type: string, description: "Module name within its known scope."}
+      purpose: {type: string, description: "Purpose of the module."}
+      workloadType: {type: string, description: "Workload classification."}
+    relationships:
+      - pattern: "(:Module)-[:HAS]->(:Program)"
+        description: Module groups a program.
+      - pattern: "(:Module)-[:PROVIDES]->(:API)"
+        description: Module is an evidenced provider of the API, not merely a consumer.
+  Program:
+    description: Source-defined program or code unit; exact granularity remains under review.
+    properties:
+      name: {type: string, description: "Program name within its known scope."}
+    relationships:
+      - pattern: "(:Program)-[:CALLS]->(:Program)"
+        description: Source invocation assertion; return behavior and target require evidence.
+        properties:
+          mechanism: {type: string, description: "Evidenced invocation mechanism."}
+      - pattern: "(:Program)-[:DEFINES]->(:Function)"
+        description: Program contains or defines a function; not proof of invocation.
+      - pattern: "(:Program)-[:TRANSFERS_CONTROL_TO]->(:Program)"
+        description: Nonreturning control transfer, distinguished from a call.
+        properties:
+          mechanism: {type: string, description: "Evidenced transfer mechanism."}
+  Function:
+    description: Technical behavior unit such as a method, procedure or paragraph.
+    properties:
+      complexity: {type: float, description: "Complexity under an agreed metric."}
+      linesOfCode: {type: integer, description: "Source line count under an agreed convention."}
+      name: {type: string, description: "Function name within its declaring scope."}
+    relationships:
+      - pattern: "(:Function)-[:CALLS]->(:Function)"
+        description: Function invokes another function.
+      - pattern: "(:Function)-[:CALLS]->(:Program)"
+        description: Function invokes a program-level code unit.
+  DataStore:
+    description: Identified database or storage service containing addressable data containers.
+    properties:
+      description: {type: string, description: "Explanation of the store."}
+      logicalName: {type: string, description: "Logical store name."}
+      logicalType: {type: string, description: "Logical storage classification."}
+      physicalName: {type: string, description: "Physical store name."}
+      physicalType: {type: string, description: "Technology or physical storage classification."}
+      shortName: {type: string, description: "Abbreviated store name."}
+    relationships:
+      - pattern: "(:DataStore)-[:CONTAINS]->(:DataContainer)"
+        description: Store contains the collection; a container with unknown store remains representable.
+  DataContainer:
+    description: Addressable table, view, file, segment or other collection.
+    properties:
+      dataCategory: {type: string, description: "Data classification at the collection level."}
+      description: {type: string, description: "Explanation of the collection."}
+      kind: {type: string, description: "Collection kind, such as table, view or file."}
+      name: {type: string, description: "Collection name within its known scope."}
+      principalDataEntity: {type: string, description: "Principal entity source name; not a resolved identity by itself."}
+    relationships:
+      - pattern: "(:DataContainer)-[:STORES]->(:DataEntity)"
+        description: Collection may store representations of multiple technical structures.
+  DataEntity:
+    description: Technical structure or contract definition, distinct from storage and business meaning.
+    properties:
+      name: {type: string, description: "Structure name within its defining scope."}
+  MessageStore:
+    description: Broker, namespace or queue manager containing messaging destinations.
+    properties:
+      name: {type: string, description: "Broker or namespace name within scope."}
+      physicalType: {type: string, description: "Broker technology."}
+    relationships:
+      - pattern: "(:MessageStore)-[:CONTAINS]->(:MessageContainer)"
+        description: Broker contains a destination; an unknown broker is not invented.
+  MessageContainer:
+    description: Messaging destination such as a queue, topic or subscription, not activation configuration.
+    properties:
+      logicalType: {type: string, description: "Destination classification such as queue, topic or subscription."}
+      name: {type: string, description: "Destination name within known scope."}
+  NotificationStore:
+    description: Notification-delivery provider or channel.
+    properties:
+      logicalType: {type: string, description: "Delivery kind such as SMTP, SMS or push."}
+      name: {type: string, description: "Notification provider or channel name."}
+    relationships:
+      - pattern: "(:NotificationStore)-[:HAS]->(:Notification)"
+        description: Provider is associated with a notification definition; exact semantics require review.
+  Notification:
+    description: Notification definition or template, not an individual sent message.
+    properties:
+      name: {type: string, description: "Template name or source subject identifier; no real message content."}
+  API:
+    description: API operation or endpoint, not necessarily a whole API contract.
+    properties:
+      logicalType: {type: string, description: "Logical API classification."}
+      name: {type: string, description: "Endpoint name within its defining system."}
+      physicalType: {type: string, description: "API technology or transport classification."}
+      url: {type: string, description: "Approved endpoint location without credentials or sensitive query values."}
+      verb: {type: string, description: "HTTP method when applicable."}
+    relationships:
+      - pattern: "(:API)-[:HANDLED_BY]->(:Function)"
+        description: Endpoint maps to an implementation function; not an observed request.
+  Job:
+    description: Source-defined job, not an execution or deployed instance. Steps are optional and their absence does not establish whether the job has steps.
+    properties:
+      code: {type: string, description: "Source job code or identifier."}
+      cronSchedule: {type: string, description: "Known cron expression when applicable."}
+      description: {type: string, description: "Explanation of the job definition."}
+      jobType: {type: string, description: "Job classification."}
+      name: {type: string, description: "Job name within source context."}
+      scheduleSummary: {type: string, description: "Human-readable schedule summary."}
+      sourceId: {type: string, description: "Source-scoped job identity, not a runtime execution ID."}
+      triggerType: {type: string, description: "Summary trigger classification; routes remain distinct."}
+      conditionExpressions: {type: "list[string]", description: "Captured job-scope source condition expressions; these are not necessarily a complete run rule."}
+    relationships:
+      - pattern: "(:Job)-[:DEPENDS_ON]->(:Job)"
+        description: Dependent job requires a prerequisite job under an evidenced condition; not proof of execution or submission.
+        properties:
+          condition: {type: string, description: "Additional dependency criteria; interpretation needs review."}
+          requiredOutcome: {type: string, description: "Evidenced prerequisite outcome such as success, failure or completion."}
+          timeWindow: {type: string, description: "Evidenced time restriction; syntax and time zone need review."}
+      - pattern: "(:Job)-[:EXECUTES]->(:Program)"
+        description: Direct or summary static program assertion, not a run observation; a summary requires an explicit basis.
+      - pattern: "(:Job)-[:HAS_STEP]->(:JobStep)"
+        description: Job contains an immediate declared step; this is structural, not a run or a shortcut to descendants.
+        properties: &stepConditions
+          conditionExpressions: {type: "list[string]", description: "Captured local source conditions or enclosing branch context, as separate readable strings; not a complete executable rule."}
+      - pattern: "(:Job)-[:RECEIVES]->(:Notification)"
+        description: Job is associated with receipt of a notification definition; semantics need review.
+        properties:
+          payloadType: {type: string, description: "Evidenced notification payload type; attachment needs review."}
+      - pattern: "(:Job)-[:SUBMITS]->(:Job)"
+        description: Job submits another job; distinct from a scheduler dependency.
+      - pattern: "(:Job)-[:USES_LIBRARY]->(:DataContainer)"
+        description: Job declares a library search path; not proof that any particular executable was found or used there.
+  JobStep:
+    description: An identifiable declared or derived step definition within an owning context, distinct from a step execution.
+    properties:
+      condition: {type: string, description: "Legacy condition summary; prefer conditionExpressions on the immediate HAS_STEP relationship. Absent means unknown, not unconditional."}
+      name: {type: string, description: "Step name within its owning definition, when present."}
+      sequence: {type: integer, description: "Position within the owning definition or derived context, when known; order does not prove execution."}
+    relationships:
+      - pattern: "(:JobStep)-[:EXECUTES]->(:Program)"
+        description: Step identifies a program target when resolved, not an observed execution.
+      - pattern: "(:JobStep)-[:HAS_STEP]->(:JobStep)"
+        description: Step contains an immediate call-specific child step; no transitive shortcuts or runtime executions are implied.
+        properties: *stepConditions
+      - pattern: "(:JobStep)-[:USES_LIBRARY]->(:DataContainer)"
+        description: Step declares a library search path; not proof that any particular executable was found or used there.
+  Scheduler:
+    description: Identified scheduler, distinct from its individual job routes.
+    properties:
+      name: {type: string, description: "Scheduler identity within its environment."}
+    relationships:
+      - pattern: "(:Scheduler)-[:SCHEDULES]->(:Job)"
+        description: Scheduler schedules a job; individual route identity may require an extension.
+        properties:
+          schedule: {type: string, description: "Known schedule expression; format and time zone require context."}
+  ExternalSystem:
+    description: System external to an assessment boundary; externality is contextual.
+    properties:
+      architecturePattern: {type: string, description: "Evidenced or proposed architecture classification."}
+      codeType: {type: string, description: "Code classification."}
+      description: {type: string, description: "Explanation of the system."}
+      logicalName: {type: string, description: "Human-facing system name."}
+      physicalName: {type: string, description: "Physical system name."}
+      shortName: {type: string, description: "Abbreviated system name."}
+      workloadType: {type: string, description: "Workload classification."}
+    relationships:
+      - pattern: "(:ExternalSystem)-[:CONSUMES]->(:DataEntity)"
+        description: External system consumes a technical data structure.
+      - pattern: "(:ExternalSystem)-[:IS_SYSTEM_OF_RECORD_TO]->(:DataEntity)"
+        description: External system is an evidenced authority for the entity in a defined context.
+      - pattern: "(:ExternalSystem)-[:PROVIDES]->(:API)"
+        description: External system is an evidenced API provider, distinct from a consumer.
+  UserInterface:
+    description: Screen, page, map or form, distinct from a route or source artifact.
+    properties:
+      name: {type: string, description: "UI definition name within its known scope."}
+    relationships:
+      - pattern: "(:UserInterface)-[:INVOKES]->(:Function)"
+        description: UI action invokes a function when supported by evidence.
+        properties:
+          action: {type: string, description: "Evidenced user action."}
+          condition: {type: string, description: "Condition governing the action."}
+  SourceUnit:
+    description: Code or configuration file, distinct from definitions inside it.
+    properties:
+      fileDirectory: {type: string, description: "Directory containing the file, relative to its source root; empty string denotes the root."}
+      fileExtension: {type: string, description: "Optional extracted extension; files may have none."}
+      fileName: {type: string, description: "Filename including extension when present."}
+      filePath: {type: string, description: "Full path within the source root, including the filename; source scope must be recorded separately."}
+    relationships:
+      - pattern: "(:SourceUnit)-[:INCLUDES]->(:SourceUnit)"
+        description: Evidenced source inclusion, not automatically a language import.
+relationship_families:
+  - sources: [Program, Function, Job, JobStep, ExternalSystem]
+    targets: [DataContainer]
+    types:
+      READS: Reads data from the collection; not merely an allocation.
+    properties:
+      accessMethod: {type: string, description: "Evidenced access mechanism, such as SQL or file access."}
+  - sources: [Program, Function, Job, JobStep, ExternalSystem]
+    targets: [DataContainer]
+    types:
+      WRITES: Modifies data in the collection; job summaries must be supported or derived explicitly.
+    properties:
+      accessMethod: {type: string, description: "Evidenced access mechanism, such as SQL or file access."}
+      operationTypes: {type: "list[string]", description: "Evidenced write operations such as create, update and delete."}
+  - sources: [Program, Function, Job, ExternalSystem]
+    targets: [MessageContainer]
+    types:
+      SENDS_TO: Sends or publishes to a messaging destination; not an observed delivery.
+    properties:
+      payloadType: {type: string, description: "Evidenced message payload type."}
+      messageName: {type: string, description: "Evidenced message definition name."}
+      deliveryStyle: {type: string, description: "Evidenced sending or publishing style; unknown is not inferred."}
+  - sources: [Program, Function, Job, ExternalSystem]
+    targets: [MessageContainer]
+    types:
+      RECEIVES_FROM: Receives from a destination; a configured relationship is not an observed receipt.
+    properties:
+      payloadType: {type: string, description: "Evidenced message payload type."}
+      messageName: {type: string, description: "Evidenced message definition name."}
+  - sources: [Program, Function, Job, ExternalSystem]
+    targets: [MessageContainer]
+    types:
+      SUBSCRIBES_TO: Configured subscription to a destination, not proof of receipt or activation.
+    properties:
+      filter: {type: string, description: "Evidenced selection rule; syntax depends on the messaging technology."}
+  - sources: [Program, Function, ExternalSystem]
+    targets: [Notification]
+    types:
+      RECEIVES: Associated with receiving a notification definition; not an individual event.
+  - sources: [Program, Function, Job, ExternalSystem]
+    targets: [Notification]
+    types:
+      SENDS: Depends on or sends a notification definition; not a delivery observation.
+  - sources: [Program, Function, ExternalSystem]
+    targets: [API, DataStore, MessageStore, NotificationStore]
+    types:
+      CONSUMES: Uses the identified service or resource; a summary needs an explicit basis.
+  - sources: [SourceUnit]
+    targets: [DataEntity, Function, Job, Program]
+    types:
+      DEFINES: File contains an evidenced definition, not merely a reference.

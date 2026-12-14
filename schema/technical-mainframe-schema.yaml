@@ -1,0 +1,211 @@
+layer: mainframe
+kind: extension
+version: 1
+depends_on: [core]
+description: Mainframe technical assets and relationships extending the platform-neutral core.
+core_extensions:
+  Program:
+    properties:
+      executionContexts:
+        type: "list[string]"
+        description: "Known or assessed contexts, such as batch and online; an absent value is unknown and does not prove execution."
+labels:
+  SubApplication:
+    base_types: [Module]
+    description: Application grouping represented by the same Module node.
+    properties: {}
+  AliasApplication:
+    base_types: [Application, Module]
+    description: An application or module with known alternate names, not a separate alias node.
+    properties:
+      aliasNames: {type: "list[string]", description: "Known alternate names for this asset."}
+  COBOLProgram:
+    base_types: [Program]
+    description: COBOL source program.
+    properties: {}
+  AssemblerProgram:
+    base_types: [Program]
+    description: Assembler source program.
+    properties: {}
+  REXXProgram:
+    base_types: [Program]
+    description: REXX source program.
+    properties: {}
+  CProgram:
+    base_types: [Program]
+    description: C source program.
+    properties: {}
+  RPGProgram:
+    base_types: [Program]
+    description: RPG source program, not necessarily a compiled module or service program.
+    properties: {}
+  NaturalProgram:
+    base_types: [Program]
+    description: Natural source program.
+    properties: {}
+  Utility:
+    base_types: [Program]
+    description: Independently invoked utility program; source availability is not implied.
+    properties: {}
+  JCLJob:
+    base_types: [Job]
+    description: JCL job definition, not a job execution.
+    properties:
+      memberName: {type: string, description: "Name of the source member containing the job."}
+      declaredJobName: {type: string, description: "Name declared by the job; may differ from the member name."}
+  JCLStep:
+    base_types: [JobStep]
+    description: A JCL step declaration within a job or procedure, not an expanded invocation or a step run.
+    properties:
+      sourceLine: {type: integer, description: "One-based line of the step declaration in its owning JCL source, when known."}
+      targetExpression: {type: string, description: "Program or procedure target expression as declared on this EXEC; may be symbolic or unresolved and is not an effective override or resolved target."}
+  EffectiveJCLStep:
+    base_types: [JobStep]
+    description: Call-specific step derived from a JCL procedure declaration and its invocation context, not a declaration or a run.
+    properties: {}
+  COBOLParagraph:
+    base_types: [Function]
+    description: Named COBOL paragraph.
+    properties:
+      sourceOrder: {type: integer, description: "Declaration order within the program's procedure code."}
+  COBOLSection:
+    base_types: [Function]
+    description: Named COBOL section.
+    properties:
+      sourceOrder: {type: integer, description: "Declaration order within the program's procedure code."}
+  Copybook:
+    base_types: [SourceUnit]
+    description: Copybook source, distinct from definitions it contains.
+    properties: {}
+  VSAMDataset:
+    base_types: [DataContainer]
+    description: VSAM dataset; core kind may identify the known organisation.
+    properties: {}
+  SequentialDataset:
+    base_types: [DataContainer]
+    description: Conventional non-VSAM sequential dataset.
+    properties: {}
+  Db2Table:
+    base_types: [DataContainer]
+    description: Db2 table.
+    properties: {}
+  Db2Database:
+    base_types: [DataStore]
+    description: Db2 database.
+    properties: {}
+  IMSSegment:
+    base_types: [DataContainer]
+    description: IMS segment.
+    properties: {}
+  IMSDatabase:
+    base_types: [DataStore]
+    description: IMS database.
+    properties: {}
+  MQQueue:
+    base_types: [MessageContainer]
+    description: MQ queue; its manager and activation route may be unknown.
+    properties: {}
+  MQTopic:
+    base_types: [MessageContainer]
+    description: MQ topic, distinct from a queue.
+    properties: {}
+  MQQueueManager:
+    base_types: [MessageStore]
+    description: MQ queue manager.
+    properties: {}
+nodes:
+  JCLProcedure:
+    description: Reusable JCL procedure definition, not an executable program or a job run.
+    properties:
+      name: {type: string, description: "Procedure name within its known source scope."}
+  JCLDD:
+    description: One source-declared JCL DD or concatenation entry; not proof of data access or an effective allocation.
+    properties:
+      name: {type: string, description: "Declared DD name, including any procedure-step qualifier, when present."}
+      kind: {type: string, description: "Source DD kind: dataset, inStream, dummy, spool, or unknown; not an access assertion."}
+      datasetExpression: {type: string, description: "Dataset expression as declared, including unresolved symbols or relative generations, when recognized."}
+      position: {type: integer, description: "One-based position within the source DD concatenation."}
+      sourceLine: {type: integer, description: "One-based source line of the declaration."}
+  CicsEntry:
+    description: Source-scoped CICS entry declaration, distinct from the transaction it describes.
+    properties:
+      entryId: {type: string, description: "Source-scoped declaration identifier, not a deployed region identity."}
+      name: {type: string, description: "Declaration name."}
+      transactionId: {type: string, description: "Declared transaction identifier; not itself a resolved transaction."}
+      definitionGroup: {type: string, description: "Definition group when known."}
+  Transaction:
+    description: Technical transaction in the CICS model, distinct from its declaration and initial program.
+    properties:
+      name: {type: string, description: "Transaction name within its known scope."}
+  ImsEntry:
+    description: IMS entry route, which may have an unresolved or absent target.
+    properties: {}
+relationships:
+  - pattern: "(:Module:SubApplication)-[:CONTAINS]->(:Module:SubApplication)"
+    description: Subapplication groups another subapplication; containment must be acyclic.
+  - pattern: "(:Module:SubApplication)-[:HAS]->(:Transaction)"
+    description: Subapplication groups a transaction without implying exclusive ownership or execution.
+  - pattern: "(:Module:SubApplication)-[:HAS]->(:JCLProcedure)"
+    description: Source grouping contains a reusable JCL procedure definition.
+  - pattern: "(:SourceUnit)-[:DEFINES]->(:JCLProcedure)"
+    description: Source file defines a reusable JCL procedure.
+  - pattern: "(:Function:COBOLSection)-[:CONTAINS]->(:Function:COBOLParagraph)"
+    description: Section contains a paragraph; containment does not imply execution.
+  - pattern: "(:Function:COBOLParagraph)-[:PERFORMS]->(:Function:COBOLParagraph)"
+    description: Source-level out-of-line PERFORM of a named paragraph, not observed execution.
+  - pattern: "(:Function:COBOLParagraph)-[:PERFORMS]->(:Function:COBOLSection)"
+    description: Source-level out-of-line PERFORM of a named section, not observed execution.
+  - pattern: "(:Function:COBOLSection)-[:PERFORMS]->(:Function:COBOLParagraph)"
+    description: Source-level out-of-line PERFORM of a named paragraph, not observed execution.
+  - pattern: "(:Function:COBOLSection)-[:PERFORMS]->(:Function:COBOLSection)"
+    description: Source-level out-of-line PERFORM of a named section, not observed execution.
+  - pattern: "(:Job:JCLJob)-[:INVOKES]->(:JCLProcedure)"
+    description: JCL job invokes a reusable JCL procedure; this does not prove a run.
+  - pattern: "(:JCLProcedure)-[:HAS_STEP]->(:JobStep:JCLStep)"
+    description: Reusable procedure contains a declared step; this is not a separate step for each invocation.
+    properties:
+      conditionExpressions: {type: "list[string]", description: "Captured local source conditions or enclosing branch context, as separate readable strings; not a complete executable rule."}
+  - pattern: "(:JobStep:JCLStep)-[:INVOKES]->(:JCLProcedure)"
+    description: A declared JCL step invokes a reusable procedure.
+  - pattern: "(:JobStep:EffectiveJCLStep)-[:INVOKES]->(:JCLProcedure)"
+    description: A call-specific effective step invokes a nested reusable procedure.
+  - pattern: "(:JobStep:EffectiveJCLStep)-[:DERIVED_FROM]->(:JobStep:JCLStep)"
+    description: Effective step derives from the reusable procedure step declaration, not a runtime execution.
+  - pattern: "(:Job:JCLJob)-[:DECLARES_DD]->(:JCLDD)"
+    description: Job declares a DD entry; this is not an access assertion.
+  - pattern: "(:JobStep:JCLStep)-[:DECLARES_DD]->(:JCLDD)"
+    description: A declared JCL step contains a DD entry or procedure-call override.
+  - pattern: "(:JCLProcedure)-[:DECLARES_DD]->(:JCLDD)"
+    description: A DD entry recorded before any procedure step; its validity and scope require review.
+  - pattern: "(:JCLDD)-[:REFERENCES]->(:DataContainer)"
+    description: A DD expression references a source-scoped resolved dataset, not a confirmed deployment identity or access.
+  - pattern: "(:CicsEntry)-[:STARTS]->(:Transaction)"
+    description: CICS declaration identifies a transaction when resolved.
+  - pattern: "(:Transaction)-[:INITIATES]->(:Program)"
+    description: Transaction identifies its configured initial program, not an observed execution.
+relationship_extensions:
+  - pattern: "(:Job:JCLJob)-[:USES_LIBRARY]->(:DataContainer)"
+    properties: &jclLibraryProperties
+      ddName: {type: string, description: "JCL DD name declaring the library search path."}
+      concatenationPosition: {type: integer, description: "Original position in the declared library concatenation."}
+      datasetExpression: {type: string, description: "Library dataset expression as declared."}
+  - pattern: "(:JobStep:JCLStep)-[:USES_LIBRARY]->(:DataContainer)"
+    properties: *jclLibraryProperties
+  - pattern: "(:JobStep:EffectiveJCLStep)-[:USES_LIBRARY]->(:DataContainer)"
+    properties: *jclLibraryProperties
+  - pattern: "(:JobStep:JCLStep)-[:READS]->(:DataContainer)"
+    properties: &jclAccessProperties
+      ddName: {type: string, description: "Evidenced DD name associated with this access."}
+      concatenationPosition: {type: integer, description: "Original position of the dataset within the DD concatenation when known."}
+      datasetExpression: {type: string, description: "Dataset expression as declared, including unresolved symbolic or relative components when applicable."}
+      controlInputSource: {type: string, description: "Source-root-relative control file explicitly mapped to this call, when applicable."}
+      controlInputSha256: {type: string, description: "SHA-256 of the explicitly mapped control file, when applicable."}
+      controlInputExpression: {type: string, description: "Declared control input dataset expression for an explicitly mapped file, when applicable."}
+      controlMappingJobSha256: {type: string, description: "SHA-256 of the calling job source used to scope the control input mapping."}
+      controlMappingProcedureSha256: {type: string, description: "SHA-256 of the procedure source used to scope the control input mapping."}
+  - pattern: "(:JobStep:JCLStep)-[:WRITES]->(:DataContainer)"
+    properties: *jclAccessProperties
+  - pattern: "(:JobStep:EffectiveJCLStep)-[:READS]->(:DataContainer)"
+    properties: *jclAccessProperties
+  - pattern: "(:JobStep:EffectiveJCLStep)-[:WRITES]->(:DataContainer)"
+    properties: *jclAccessProperties
